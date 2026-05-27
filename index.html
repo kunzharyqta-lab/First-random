@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Взрывной генератор частиц | Рандомная мощь</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #0a0f1e 0%, #03050a 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', 'Arial', sans-serif;
+      overflow: hidden;
+      position: relative;
+      margin: 0;
+      padding: 20px;
+    }
+
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .ui-panel {
+      position: relative;
+      z-index: 10;
+      background: rgba(20, 25, 45, 0.65);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 3.5rem;
+      padding: 2.5rem 3rem;
+      box-shadow: 0 30px 50px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(255, 255, 255, 0.15), inset 0 0 30px rgba(0, 180, 255, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      transition: transform 0.2s ease;
+      animation: floatPanel 5s infinite alternate ease-in-out;
+    }
+
+    @keyframes floatPanel {
+      0% { transform: translateY(0px); }
+      100% { transform: translateY(-10px); }
+    }
+
+    h1 {
+      font-size: 2.8rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #f9d423, #ff4e50, #b224ef, #00c6ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 25px rgba(255, 100, 100, 0.8);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: -0.5rem;
+    }
+
+    .chaos-button {
+      background: rgba(0, 0, 0, 0.5);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(12px);
+      color: white;
+      font-size: 1.7rem;
+      font-weight: bold;
+      padding: 1.2rem 2.8rem;
+      border-radius: 60px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 10px 25px rgba(255, 20, 147, 0.5), 0 0 30px rgba(0, 255, 255, 0.4);
+      background: linear-gradient(135deg, rgba(255, 0, 150, 0.2), rgba(0, 200, 255, 0.2));
+      margin-top: 0.5rem;
+    }
+
+    .chaos-button:hover {
+      transform: scale(1.08);
+      border-color: #ffdd00;
+      box-shadow: 0 0 55px rgba(255, 215, 0, 0.9), 0 0 90px rgba(255, 50, 150, 0.8);
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff7b0;
+      letter-spacing: 5px;
+    }
+
+    .chaos-button:active {
+      transform: scale(0.96);
+      transition: 0.1s;
+    }
+
+    .counter-badge {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      border-radius: 40px;
+      padding: 0.7rem 2rem;
+      color: #a0f0ff;
+      font-weight: 600;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 0 25px rgba(0, 150, 255, 0.4);
+    }
+
+    .badge-number {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(45deg, #ff0055, #ffcc00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .instruction {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 0.9rem;
+      margin-top: -0.8rem;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 550px) {
+      .ui-panel {
+        padding: 2rem 1.5rem;
+        border-radius: 2.5rem;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+  <div class="ui-panel">
+    <h1>⚡ХАОС-ВЗРЫВ⚡</h1>
+    <div class="counter-badge">
+      <span>💥 ЧАСТИЦ</span>
+      <span class="badge-number" id="particleCountDisplay">0</span>
+    </div>
+    <button class="chaos-button" id="explodeBtn">
+      <span>🔥</span> ДЕТОНИРОВАТЬ <span>💣</span>
+    </button>
+    <div class="instruction">
+      Кликай / нажимай — случайный цветной шторм
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- СУПЕР РАНДОМНЫЙ МОЩНЫЙ ДВИЖОК ЧАСТИЦ ----------
+      const canvas = document.getElementById('particleCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Элементы интерфейса
+      const particleCountSpan = document.getElementById('particleCountDisplay');
+      const explodeButton = document.getElementById('explodeBtn');
+
+      // Массив частиц
+      let particles = [];
+
+      // Параметры для адаптивности
+      let width, height;
+
+      // Флаг для анимации
+      let animationFrameId = null;
+
+      // Настройки (можно менять для ещё большей рандомности)
+      const BASE_GRAVITY = 0.15;
+      const BASE_FRICTION = 0.97;
+      const TRAIL_DECAY = 0.92; // для эффекта послесвечения
+
+      // ---------- КЛАСС ЧАСТИЦЫ (супер-рандомные характеристики) ----------
+      class ChaosParticle {
+        constructor(x, y, overrideColor = null) {
+          this.x = x;
+          this.y = y;
+          
+          // Безумный вектор скорости: направление случайное, сила огромная
+          const angle = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 18 + 5; // от 5 до 23 пикселей/кадр
+          this.vx = Math.cos(angle) * speed * (Math.random() > 0.5 ? 1.2 : 0.8);
+          this.vy = Math.sin(angle) * speed * (Math.random() > 0.5 ? 1.2 : 0.8);
+          
+          // Добавляем случайное вращение
+          this.rotation = Math.random() * Math.PI * 2;
+          this.rotationSpeed = (Math.random() - 0.5) * 0.4;
+          
+          // Размер: от маленьких искр до крупных сгустков
+          this.size = Math.random() * 9 + 2.5;
+          
+          // Время жизни (в кадрах) — случайное
+          this.life = 1.0; // полная жизнь
+          this.maxLife = Math.random() * 70 + 45; // от 45 до 115 кадров
+          this.age = 0;
+          
+          // Цвет: если не передан, генерируем абсолютно случайный яркий цвет
+          if (overrideColor) {
+            this.color = overrideColor;
+          } else {
+            this.color = this.generateRandomColor();
+          }
+          
+          // Дополнительные свойства для вариативности
+          this.gravity = BASE_GRAVITY * (Math.random() * 1.4 + 0.6);
+          this.friction = BASE_FRICTION - (Math.random() * 0.02);
+          this.pulse = Math.random() * 0.2;
+        }
+
+        generateRandomColor() {
+          // Случайный выбор между несколькими палитрами для максимального разнообразия
+          const paletteType = Math.floor(Math.random() * 5);
+          let r, g, b;
+          
+          switch(paletteType) {
+            case 0: // огненно-красный/оранжевый/жёлтый
+              r = Math.floor(Math.random() * 100 + 155);
+              g = Math.floor(Math.random() * 140 + 80);
+              b = Math.floor(Math.random() * 50 + 20);
+              break;
+            case 1: // неоново-синий/фиолетовый/розовый
+              r = Math.floor(Math.random() * 150 + 80);
+              g = Math.floor(Math.random() * 80 + 20);
+              b = Math.floor(Math.random() * 155 + 100);
+              break;
+            case 2: // кислотно-зелёный/жёлтый/бирюзовый
+              r = Math.floor(Math.random() * 100 + 30);
+              g = Math.floor(Math.random() * 120 + 135);
+              b = Math.floor(Math.random() * 130 + 80);
+              break;
+            case 3: // чисто рандомный взрыв (все каналы яркие)
+              r = Math.floor(Math.random() * 200 + 55);
+              g = Math.floor(Math.random() * 200 + 55);
+              b = Math.floor(Math.random() * 200 + 55);
+              break;
+            case 4: // пастельно-ядовитый микс
+              r = Math.floor(Math.random() * 180 + 75);
+              g = Math.floor(Math.random() * 180 + 75);
+              b = Math.floor(Math.random() * 255);
+              break;
+            default: 
+              r = 255; g = 100 + Math.floor(Math.random()*155); b = 20;
+          }
+          
+          return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        // Обновление состояния частицы
+        update() {
+          this.age++;
+          // Уменьшаем жизнь постепенно
+          this.life = 1 - (this.age / this.maxLife);
+          if (this.life < 0) this.life = 0;
+          
+          // Применяем физику
+          this.vx *= this.friction;
+          this.vy *= this.friction;
+          this.vy += this.gravity;
+          
+          this.x += this.vx;
+          this.y += this.vy;
+          
+          // Вращение
+          this.rotation += this.rotationSpeed;
+          
+          // Пульсация размера для динамики
+          this.currentSize = this.size * (0.85 + Math.sin(this.age * 0.3) * 0.2) * this.life;
+        }
+
+        // Проверка, жива ли частица
+        isDead() {
+          return this.life <= 0.02 || this.age >= this.maxLife ||
+                 this.x < -50 || this.x > width + 50 ||
+                 this.y < -50 || this.y > height + 50;
+        }
+
+        // Отрисовка с эффектами
+        draw(ctx) {
+          if (this.life <= 0.02) return;
+          
+          ctx.save();
+          ctx.translate(this.x, this.y);
+          ctx.rotate(this.rotation);
+          
+          // Прозрачность зависит от жизни
+          const alpha = Math.min(this.life * 1.1, 0.95);
+          
+          // Создаём градиент для каждой частицы (ещё больше красок)
+          const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, this.currentSize * 1.2);
+          gradient.addColorStop(0, this.color);
+          gradient.addColorStop(0.6, this.color);
+          gradient.addColorStop(1, 'rgba(255,255,255,0)');
+          
+          ctx.fillStyle = gradient;
+          ctx.shadowColor = this.color;
+          ctx.shadowBlur = 11 * this.life;
+          ctx.globalAlpha = alpha;
+          
+          // Рисуем разную форму: иногда круг, иногда звезду, иногда квадрат (рандом при создании)
+          // Используем свойство формы, заданное при создании (для разнообразия)
+          if (!this.shapeType) {
+            // Задаём один раз
+            const shapeRand = Math.random();
+            if (shapeRand < 0.6) this.shapeType = 'circle';
+            else if (shapeRand < 0.85) this.shapeType = 'square';
+            else this.shapeType = 'star';
+          }
+          
+          ctx.beginPath();
+          if (this.shapeType === 'circle') {
+            ctx.arc(0, 0, this.currentSize * 0.9, 0, Math.PI * 2);
+          } else if (this.shapeType === 'square') {
+            const half = this.currentSize * 0.8;
+            ctx.rect(-half, -half, half*2, half*2);
+          } else if (this.shapeType === 'star') {
+            // Простая звезда с 4 лучами
+            const sz = this.currentSize * 0.9;
+            ctx.moveTo(0, -sz);
+            for (let i = 0; i < 5; i++) {
+              ctx.lineTo(0, -sz * 0.3);
+              ctx.rotate(Math.PI / 5);
+              ctx.lineTo(0, -sz);
+              ctx.rotate(Math.PI / 5);
+            }
+          }
+          ctx.fill();
+          
+          // Дополнительное свечение
+          ctx.fillStyle = 'white';
+          ctx.shadowBlur = 17 * this.life;
+          ctx.globalAlpha = alpha * 0.7;
+          ctx.beginPath();
+          ctx.arc(0, 0, this.currentSize * 0.3, 0, Math.PI*2);
+          ctx.fill();
+          
+          ctx.restore();
+        }
+      }
+
+      // ---------- ФУНКЦИЯ СОЗДАНИЯ ВЗРЫВА ЧАСТИЦ ----------
+      function createExplosion(centerX, centerY, particleCount = 180) {
+        // Делаем количество частиц тоже супер-рандомным в некотором диапазоне
+        const actualCount = Math.floor(particleCount * (0.7 + Math.random() * 0.8));
+        
+        // Создаём массив цветов для этого взрыва (чтобы была тематическая палитра, но всё равно случайная)
+        const baseHue = Math.random() * 360;
+        const extraColors = [];
+        for (let i = 0; i < 8; i++) {
+          extraColors.push(`hsl(${(baseHue + i * 45) % 360}, 90%, 65%)`);
+        }
+        
+        for (let i = 0; i < actualCount; i++) {
+          // Случайный выбор: либо используем палитру, либо абсолютно случайный цвет
+          const usePalette = Math.random() < 0.55;
+          let particleColor;
+          if (usePalette && extraColors.length > 0) {
+            particleColor = extraColors[Math.floor(Math.random() * extraColors.length)];
+          } else {
+            // Полностью случайный цвет через класс
+            particleColor = null; // класс сам сгенерирует
+          }
+          
+          const p = new ChaosParticle(centerX, centerY, particleColor);
+          particles.push(p);
+        }
+        
+        // Обновляем отображение счётчика
+        updateParticleCounter();
+      }
+
+      // ---------- ОБНОВЛЕНИЕ СЧЁТЧИКА НА UI ----------
+      function updateParticleCounter() {
+        if (particleCountSpan) {
+          particleCountSpan.textContent = particles.length;
+        }
+      }
+
+      // ---------- ОЧИСТКА ВСЕХ ЧАСТИЦ (по желанию можно вызвать) ----------
+      function clearAllParticles() {
+        particles = [];
+        updateParticleCounter();
+      }
+
+      // ---------- АНИМАЦИЯ И ОТРИСОВКА ----------
+      function animate() {
+        // Очищаем канвас с эффектом следа (не полностью стираем, создаём шлейф)
+        ctx.fillStyle = 'rgba(3, 5, 10, 0.28)'; // полупрозрачный фон для хвостов
+        ctx.fillRect(0, 0, width, height);
+        
+        // Обновляем и рисуем частицы
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.update();
+          
+          if (p.isDead()) {
+            particles.splice(i, 1);
+          } else {
+            p.draw(ctx);
+          }
+        }
+        
+        // Обновляем счётчик на экране (не каждый кадр для производительности, но можно)
+        if (particleCountSpan) {
+          particleCountSpan.textContent = particles.length;
+        }
+        
+        // Продолжаем анимацию
+        animationFrameId = requestAnimationFrame(animate);
+      }
+
+      // ---------- ОБРАБОТЧИКИ СОБЫТИЙ ----------
+      function handleExplosionTrigger(clientX, clientY) {
+        // Координаты относительно canvas (окна)
+        const x = clientX;
+        const y = clientY;
+        
+        // Генерируем случайное количество частиц для взрыва (от 130 до 320)
+        const randomParticleAmount = Math.floor(Math.random() * 190) + 130;
+        createExplosion(x, y, randomParticleAmount);
+      }
+
+      // Клик по кнопке
+      explodeButton.addEventListener('click', (e) => {
+        // Взрыв по центру экрана (или случайное положение в центре)
+        const centerX = width / 2 + (Math.random() - 0.5) * 140;
+        const centerY = height / 2 + (Math.random() - 0.5) * 100;
+        handleExplosionTrigger(centerX, centerY);
+        
+        // Добавим ещё несколько микро-взрывов рядом для мощи
+        for (let i = 0; i < 3; i++) {
+          setTimeout(() => {
+            const offsetX = (Math.random() - 0.5) * 200;
+            const offsetY = (Math.random() - 0.5) * 200;
+            handleExplosionTrigger(centerX + offsetX, centerY + offsetY);
+          }, i * 40);
+        }
+      });
+
+      // Клик по canvas (или по всему окну) тоже вызывает взрыв
+      canvas.addEventListener('click', (e) => {
+        handleExplosionTrigger(e.clientX, e.clientY);
+      });
+      
+      // Дополнительно: двойной клик для мега-взрыва
+      canvas.addEventListener('dblclick', (e) => {
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => {
+            const spreadX = (Math.random() - 0.5) * 350;
+            const spreadY = (Math.random() - 0.5) * 350;
+            handleExplosionTrigger(e.clientX + spreadX, e.clientY + spreadY);
+          }, i * 25);
+        }
+      });
+
+      // Обработка изменения размера окна
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        
+        // При ресайзе не теряем частицы, просто обновляем границы
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // ---------- ИНИЦИАЛИЗАЦИЯ И ПЕРВЫЙ СЛУЧАЙНЫЙ ВЗРЫВ ----------
+      function initialRandomExplosion() {
+        resizeCanvas();
+        
+        // Сразу создаём несколько взрывов для красивого старта
+        const startX = width / 2;
+        const startY = height / 2;
+        
+        createExplosion(startX - 70, startY - 40, 150);
+        setTimeout(() => createExplosion(startX + 90, startY + 30, 160), 80);
+        setTimeout(() => createExplosion(startX, startY - 70, 140), 180);
+        setTimeout(() => createExplosion(startX - 100, startY + 80, 170), 260);
+        
+        // Запускаем анимацию, если ещё не запущена
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+        }
+        animate();
+      }
+
+      // Старт
+      initialRandomExplosion();
+
+      // Очистка (не обязательно, но для порядка)
+      window.addEventListener('beforeunload', () => {
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+        }
+      });
+
+      // Дополнительная фича: клавиша "Пробел" тоже вызывает взрыв в центре
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          const centerX = width / 2 + (Math.random() - 0.5) * 180;
+          const centerY = height / 2 + (Math.random() - 0.5) * 120;
+          handleExplosionTrigger(centerX, centerY);
+          // Создадим ещё каскад
+          for (let i=0;i<3;i++) {
+            setTimeout(() => {
+              handleExplosionTrigger(centerX + (Math.random()-0.5)*250, centerY + (Math.random()-0.5)*250);
+            }, i*35);
+          }
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>
